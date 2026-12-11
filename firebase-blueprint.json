@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "Lesson": {
+      "title": "Lesson",
+      "description": "A Class 6th educational video or photo lesson uploaded exclusively by the admin.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Lesson title (3 to 120 characters)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Study notes or summary for Class 6 students (up to 1000 characters)."
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["MATHEMATICS", "SCIENCE", "ENGLISH", "SOCIAL_STUDIES", "HINDI", "COMPUTER"],
+          "description": "Class 6 subject category."
+        },
+        "chapterNumber": {
+          "type": "integer",
+          "description": "Chapter number between 1 and 50."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["VIDEO", "PHOTO"],
+          "description": "Type of educational media."
+        },
+        "mediaUrl": {
+          "type": "string",
+          "description": "HTTPS video/photo URL or compressed base64 image/clip data URI."
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "description": "Optional thumbnail URL or compressed base64 image data URI for videos."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Optional video duration in minutes (0 to 300)."
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["CLASS_6"],
+          "description": "Target grade level."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Visibility status for students."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Firebase UID of the admin who uploaded the lesson."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display label for the teacher/admin without PII."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "subject",
+        "chapterNumber",
+        "mediaType",
+        "mediaUrl",
+        "grade",
+        "published",
+        "authorId",
+        "authorName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile for the signed-in student or admin.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name (1 to 80 characters)."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN", "STUDENT"],
+          "description": "User role; non-admin users are restricted to STUDENT."
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["CLASS_6"],
+          "description": "Student grade level."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update."
+        }
+      },
+      "required": ["userId", "displayName", "role", "grade", "createdAt", "updatedAt"]
+    },
+    "LessonProgress": {
+      "title": "LessonProgress",
+      "description": "Per-user bookmark and completion state for a Class 6 lesson.",
+      "type": "object",
+      "properties": {
+        "lessonId": {
+          "type": "string",
+          "description": "Lesson document ID."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the student marked this lesson completed."
+        },
+        "bookmarked": {
+          "type": "boolean",
+          "description": "Whether the student bookmarked this lesson."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update."
+        }
+      },
+      "required": ["lessonId", "completed", "bookmarked", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/Lesson" },
+      "description": "Class 6 educational video and photo lessons. Readable by authenticated Class 6 users; writable ONLY by the verified admin."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user profile document."
+    },
+    "/users/{userId}/progress/{lessonId}": {
+      "schema": { "$ref": "#/entities/LessonProgress" },
+      "description": "Owner-isolated student bookmark and completion progress per lesson."
+    }
+  }
+}

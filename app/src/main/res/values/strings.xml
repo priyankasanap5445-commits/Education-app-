@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Class 6 Hub</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="admin_mode">Admin</string>
+    <string name="student_mode">Student</string>
+    <string name="add_lesson">Add Lesson</string>
+    <string name="no_lessons_yet">No Class 6 lessons yet</string>
+</resources>

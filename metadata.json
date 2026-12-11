@@ -1,0 +1,6 @@
+{
+  "name": "Class 6 Hub",
+  "description": "Class 6 education app with admin-only video and photo lesson uploads for students.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

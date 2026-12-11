@@ -1,0 +1,139 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Strictly verified single-admin check (email + verified flag)
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'priyankasanap5445@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Lesson validation helper (enforced on both create and update)
+    function isValidLesson(data) {
+      return data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.subject in ['MATHEMATICS', 'SCIENCE', 'ENGLISH', 'SOCIAL_STUDIES', 'HINDI', 'COMPUTER'] &&
+             data.chapterNumber is int && data.chapterNumber >= 1 && data.chapterNumber <= 50 &&
+             data.mediaType in ['VIDEO', 'PHOTO'] &&
+             data.mediaUrl is string && data.mediaUrl.size() >= 1 && data.mediaUrl.size() <= 900000 &&
+             (!('thumbnailUrl' in data) || data.thumbnailUrl == null || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 400000)) &&
+             (!('durationMinutes' in data) || data.durationMinutes == null || (data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 300)) &&
+             data.grade == 'CLASS_6' &&
+             data.published is bool &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // UserProfile validation helper
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.role in ['ADMIN', 'STUDENT'] &&
+             (data.role == 'STUDENT' || isAdmin()) &&
+             data.grade == 'CLASS_6' &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // LessonProgress validation helper
+    function isValidLessonProgress(data, lessonId) {
+      return data.lessonId is string && data.lessonId == lessonId &&
+             data.completed is bool &&
+             data.bookmarked is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Class 6 Lessons: All signed-in Class 6 users can read published Class 6 lessons; ONLY admin can create/update/delete.
+    match /lessons/{lessonId} {
+      allow get: if isSignedIn() && isValidId(lessonId) && (isAdmin() || (existing().grade == 'CLASS_6' && existing().published == true));
+      allow list: if isSignedIn() && (isAdmin() || (existing().grade == 'CLASS_6' && existing().published == true));
+
+      allow create: if isAdmin() &&
+                       isValidId(lessonId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['title', 'description', 'subject', 'chapterNumber', 'mediaType', 'mediaUrl', 'grade', 'published', 'authorId', 'authorName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'description', 'subject', 'chapterNumber', 'mediaType', 'mediaUrl', 'thumbnailUrl', 'durationMinutes', 'grade', 'published', 'authorId', 'authorName', 'createdAt', 'updatedAt']) &&
+                       isValidLesson(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(lessonId) &&
+                       isValidLesson(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().grade == existing().grade &&
+                       incoming().keys().hasOnly(['title', 'description', 'subject', 'chapterNumber', 'mediaType', 'mediaUrl', 'thumbnailUrl', 'durationMinutes', 'grade', 'published', 'authorId', 'authorName', 'createdAt', 'updatedAt']) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'subject', 'chapterNumber', 'mediaType', 'mediaUrl', 'thumbnailUrl', 'durationMinutes', 'published', 'authorName', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(lessonId);
+    }
+
+    // User Profiles: strictly owner-isolated, prevents privilege escalation
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'grade', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'role', 'grade', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().grade == existing().grade &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Student bookmark & completion progress per lesson
+      match /progress/{lessonId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(lessonId) &&
+                         incoming().keys().hasAll(['lessonId', 'completed', 'bookmarked', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['lessonId', 'completed', 'bookmarked', 'updatedAt']) &&
+                         isValidLessonProgress(incoming(), lessonId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(lessonId) &&
+                         isValidLessonProgress(incoming(), lessonId) &&
+                         incoming().lessonId == existing().lessonId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'bookmarked', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(lessonId);
+      }
+    }
+  }
+}
